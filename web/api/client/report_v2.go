@@ -182,6 +182,9 @@ func WebSocketV2RPC(c *gin.Context) {
 			return
 		}
 		message = bytes.TrimSpace(message)
+		if isV2ResponseMessage(message) {
+			continue
+		}
 		var req v2.Request
 		if err := json.Unmarshal(message, &req); err != nil {
 			conn.WriteJSON(v2.Error(nil, -32700, "parse error", err.Error()))
@@ -195,6 +198,22 @@ func WebSocketV2RPC(c *gin.Context) {
 			}
 		}
 	}
+}
+
+func isV2ResponseMessage(message []byte) bool {
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(message, &envelope); err != nil {
+		return false
+	}
+	if string(envelope["jsonrpc"]) != `"2.0"` {
+		return false
+	}
+	if _, hasMethod := envelope["method"]; hasMethod {
+		return false
+	}
+	_, hasResult := envelope["result"]
+	_, hasError := envelope["error"]
+	return hasResult || hasError
 }
 
 func clientUUIDFromContext(c *gin.Context) (string, bool) {
